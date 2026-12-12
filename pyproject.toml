@@ -1,11 +1,14 @@
 [tool.poetry]
 name = "nonebot-plugin-resolver"
-version = "1.2.32"
+version = "1.2.33"
 description = "NoneBot2链接分享解析器插件。解析视频、图片链接/小程序插件，tiktok、bilibili、twitter等实时发送！"
-authors = ["zhiyu1998 <renzhiyu0416@qq.com>"]
+authors = [
+    "zhiyu1998 <renzhiyu0416@qq.com>",
+    "Yangshu233 <gm.yangshu233@gmail.com>"
+]
 readme = "README.md"
 packages = [{include = "nonebot-plugin-resolver"}]
-repository = "https://github.com/zhiyu1998/nonebot-plugin-resolver"
+repository = "https://github.com/YangShu233-Snow/nonebot-plugin-resolver"
 keywords = ["nonebot", "nonebot2", "resolver"]
 
 [tool.poetry.dependencies]

@@ -1,8 +1,5 @@
-<div align="center">
-  <a href="https://v2.nonebot.dev/store"><img src="https://wp-cdn.4ce.cn/v2/CYivue4.png" width="240" height="240" alt="NoneBotPluginLogo"></a>
-</div>
-
-<div align="center">
+!!! tip
+    本仓库基于 [nonebot-plugin-resolver](https://github.com/zhiyu1998/nonebot-plugin-resolver) 修改并维护
 
 [//]: # (# nonebot-plugin-resolver)
 
