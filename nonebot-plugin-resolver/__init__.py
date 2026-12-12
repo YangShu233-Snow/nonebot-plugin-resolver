@@ -3,6 +3,7 @@ import json
 import asyncio
 import aiohttp
 import os.path
+import uuid
 from functools import wraps
 from typing import cast, Iterable, Union
 from urllib.parse import parse_qs
@@ -399,7 +400,13 @@ async def bilibili(bot: Bot, event: Event) -> None:
         # 1. 尝试使用官方库的选择器
         detecter = VideoDownloadURLDataDetecter(download_url_data)
         streams = detecter.detect_best_streams()
-        video_url, audio_url = streams[0].url, streams[1].url
+
+        if len(streams) == 1 or streams[1] is None:
+            video_url = streams[0].url
+            audio_url = None
+        else:
+            video_url, audio_url = streams[0].url, streams[1].url
+
     except Exception as e:
         # 2. 如果官方库因为编码枚举不匹配而崩溃，自动执行手动提取兜底
         logger.warning(f"[Bilibili] detect_best_streams 发生错误: {e}，正在启用手动提取流...")
@@ -425,13 +432,18 @@ async def bilibili(bot: Bot, event: Event) -> None:
             logger.error(f"[Bilibili] 备用流解析也宣告失败: {fallback_err}")
             await bili23.finish("解析失败：B站流媒体接口发生不兼容的变更。")
             return
+    
     # 下载视频和音频
-    path = os.getcwd() + "/" + video_id
+    path = f"{os.getcwd()}/{video_id}_{uuid.uuid4().hex[:8]}"
     try:
-        await asyncio.gather(
-            download_b_file(video_url, f"{path}-video.m4s", logger.info),
-            download_b_file(audio_url, f"{path}-audio.m4s", logger.info))
-        await merge_file_to_mp4(f"{path}-video.m4s", f"{path}-audio.m4s", f"{path}-res.mp4")
+        if audio_url:
+            await asyncio.gather(
+                download_b_file(video_url, f"{path}-video.m4s", logger.info),
+                download_b_file(audio_url, f"{path}-audio.m4s", logger.info))
+            await merge_file_to_mp4(f"{path}-video.m4s", f"{path}-audio.m4s", f"{path}-res.mp4")
+        else:
+            await download_b_file(video_url, f"{path}-res.mp4", logger.info)
+            
     finally:
         remove_res = remove_files([f"{path}-video.m4s", f"{path}-audio.m4s"])
         logger.info(remove_res)
