@@ -43,7 +43,11 @@ async def is_ffmpeg_installed():
 
     return False
 
-async def download_b_file(url, full_file_name, progress_callback):
+async def download_b_file(
+    url, 
+    full_file_name, 
+    progress_callback,
+    backup_urls = None):
     """
         下载视频文件和音频文件
     :param url:
@@ -51,16 +55,31 @@ async def download_b_file(url, full_file_name, progress_callback):
     :param progress_callback:
     :return:
     """
-    async with httpx.AsyncClient(transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0")) as client:
-        async with client.stream("GET", url, headers=BILIBILI_HEADER) as resp:
-            current_len = 0
-            total_len = int(resp.headers.get('content-length', 0))
-            print(total_len)
-            async with aiofiles.open(full_file_name, "wb") as f:
-                async for chunk in resp.aiter_bytes():
-                    current_len += len(chunk)
-                    await f.write(chunk)
-                    progress_callback(f'下载进度：{round(current_len / total_len, 3)}')
+    urls = [url] + (backup_urls or [])
+    last_err = None
+    for target_url in urls:
+        try:
+            async with httpx.AsyncClient(
+                transport=httpx.AsyncHTTPTransport(local_address="0.0.0.0"),
+                follow_redirects=True,
+                timeout=httpx.Timeout(60.0, connect=10.0),
+            ) as client:
+                async with client.stream("GET", target_url, headers=BILIBILI_HEADER) as resp:
+                    resp.raise_for_status()
+                    current_len = 0
+                    total_len = int(resp.headers.get("content-length", 0))
+                    async with aiofiles.open(full_file_name, "wb") as f:
+                        async for chunk in resp.aiter_bytes():
+                            current_len += len(chunk)
+                            await f.write(chunk)
+                            if total_len > 0:
+                                progress_callback(f"下载进度：{round(current_len / total_len, 3)}")
+            return
+        except Exception as e:
+            last_err = e
+            logger.warning(f"下载流失败 ({target_url}): {e}，尝试备用链接...")
+    
+    raise last_err
 
 
 async def merge_file_to_mp4(v_full_file_name: str, a_full_file_name: str, output_file_name: str, log_output: bool = False):
@@ -93,13 +112,17 @@ async def merge_file_to_mp4(v_full_file_name: str, a_full_file_name: str, output
         )
     else:
         # 其他平台使用 create_subprocess_shell
-        process = await asyncio.create_subprocess_shell(
-            command,
-            shell=True,
-            stdout=stdout,
-            stderr=stderr
+        process = await asyncio.create_subprocess_exec(
+            "ffmpeg", "-y", "-i", v_full_file_name, "-i", a_full_file_name,
+            "-c", "copy", output_file_name,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.PIPE,
         )
-        await process.communicate()
+        _, stderr_bytes = await process.communicate()
+        if process.returncode != 0:
+            err_msg = stderr_bytes.decode("utf-8", errors="replace").strip()
+            logger.error(f"ffmpeg 合并失败 (rc={process.returncode}):\n{err_msg}")
+            raise RuntimeError(f"ffmpeg 合并失败: {err_msg}")
 
 
 def extra_bili_info(video_info):
